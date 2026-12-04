@@ -3,13 +3,15 @@
 import React, { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 
+export type RsvpStatus = "default" | "invited" | "attending" | "declined";
+
 export type Guest = {
   _id: string;
   name: string;
   token: string;
   partySize?: number;
   side?: "bride" | "groom" | "both" | "abroad";
-  rsvpStatus?: "default" | "invited" | "attending" | "declined";
+  rsvpStatus?: RsvpStatus;
   englishGreeting?: string;
   sinhalaGreeting?: string;
   englishName?: string;
@@ -28,7 +30,11 @@ type GuestListTableProps = {
   onRenameCategory?: (oldCategory: string, newCategory: string) => Promise<void> | void;
   onUpdateStatus: (
     guestId: string,
-    status: "default" | "invited" | "attending" | "declined"
+    status: RsvpStatus
+  ) => Promise<void> | void;
+  onUpdateMultipleStatuses?: (
+    guestIds: string[],
+    status: RsvpStatus
   ) => Promise<void> | void;
   onEditGuest: (guest: Guest) => void;
   onEditDrinks: (guest: Guest) => void;
@@ -43,6 +49,7 @@ export default function GuestListTable({
   onDeleteMultipleGuests,
   onRenameCategory,
   onUpdateStatus,
+  onUpdateMultipleStatuses,
   onEditGuest,
   onEditDrinks,
   onErrorMessage,
@@ -57,6 +64,7 @@ export default function GuestListTable({
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [selectedGuests, setSelectedGuests] = useState<Set<string>>(new Set());
   const [isDeletingMultiple, setIsDeletingMultiple] = useState(false);
+  const [isUpdatingMultiple, setIsUpdatingMultiple] = useState(false);
 
   const uniqueCategories = useMemo(() => {
     const categories = new Set<string>();
@@ -194,10 +202,37 @@ export default function GuestListTable({
     }
   };
 
+  const updateSelectedStatuses = async (status: RsvpStatus) => {
+    if (selectedGuests.size === 0) return;
+
+    const targetIds = Array.from(selectedGuests);
+    try {
+      setIsUpdatingMultiple(true);
+      if (onUpdateMultipleStatuses) {
+        await onUpdateMultipleStatuses(targetIds, status);
+      } else {
+        for (const id of targetIds) {
+          await onUpdateStatus(id, status);
+        }
+      }
+      setSelectedGuests(new Set());
+    } catch (error) {
+      console.error(error);
+      onErrorMessage?.("Failed to update RSVP status for selected guests.");
+    } finally {
+      setIsUpdatingMultiple(false);
+    }
+  };
+
   const handleStatusChange = async (
     guestId: string,
-    status: "default" | "invited" | "attending" | "declined"
+    status: RsvpStatus
   ) => {
+    if (selectedGuests.has(guestId) && selectedGuests.size > 1) {
+      await updateSelectedStatuses(status);
+      return;
+    }
+
     try {
       setUpdatingId(guestId);
       await onUpdateStatus(guestId, status);
@@ -283,15 +318,40 @@ export default function GuestListTable({
           />
 
           {selectedGuests.size > 0 && (
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={handleDeleteSelected}
-              disabled={isDeletingMultiple}
-              className="cursor-pointer px-6 py-3 h-auto text-base"
-            >
-              {isDeletingMultiple ? "Deleting..." : `Delete Selected (${selectedGuests.size})`}
-            </Button>
+            <>
+              <select
+                value=""
+                onChange={(e) => {
+                  const val = e.target.value as RsvpStatus | "";
+                  if (val) {
+                    void updateSelectedStatuses(val);
+                  }
+                }}
+                disabled={isUpdatingMultiple || isDeletingMultiple}
+                aria-label="Update RSVP status for selected guests"
+                className="cursor-pointer rounded-full border border-[#e7d9c8] bg-[#fffdfa] px-4 py-3 text-sm text-[#2f2a24] outline-none transition focus:border-[#b08d57] disabled:opacity-50"
+              >
+                <option value="" disabled>
+                  {isUpdatingMultiple
+                    ? "Updating..."
+                    : `Set RSVP (${selectedGuests.size})`}
+                </option>
+                <option value="default">Default</option>
+                <option value="invited">Invited</option>
+                <option value="attending">Attending</option>
+                <option value="declined">Declined</option>
+              </select>
+
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleDeleteSelected}
+                disabled={isDeletingMultiple || isUpdatingMultiple}
+                className="cursor-pointer px-6 py-3 h-auto text-base"
+              >
+                {isDeletingMultiple ? "Deleting..." : `Delete Selected (${selectedGuests.size})`}
+              </Button>
+            </>
           )}
 
           <Button type="button" onClick={onAddGuest} className="cursor-pointer px-6 py-3 h-auto text-base">
@@ -445,14 +505,13 @@ export default function GuestListTable({
                         onChange={(e) =>
                           handleStatusChange(
                             guest._id,
-                            e.target.value as
-                              | "default"
-                              | "invited"
-                              | "attending"
-                              | "declined"
+                            e.target.value as RsvpStatus
                           )
                         }
-                        disabled={updatingId === guest._id}
+                        disabled={
+                          updatingId === guest._id ||
+                          (isUpdatingMultiple && selectedGuests.has(guest._id))
+                        }
                         className={`cursor-pointer rounded-xl border bg-[#fffdfa] px-4 py-2 text-sm outline-none transition focus:border-[#b08d57] ${
                           guest.rsvpStatus === "attending"
                             ? "text-green-600 border-green-600 font-medium"
@@ -624,14 +683,13 @@ export default function GuestListTable({
                       onChange={(e) =>
                         handleStatusChange(
                           guest._id,
-                          e.target.value as
-                            | "default"
-                            | "invited"
-                            | "attending"
-                            | "declined"
+                          e.target.value as RsvpStatus
                         )
                       }
-                      disabled={updatingId === guest._id}
+                      disabled={
+                        updatingId === guest._id ||
+                        (isUpdatingMultiple && selectedGuests.has(guest._id))
+                      }
                       className={`cursor-pointer rounded-xl border bg-[#fffdfa] px-3 py-1.5 text-sm outline-none transition focus:border-[#b08d57] ${
                         guest.rsvpStatus === "attending"
                           ? "text-green-600 border-green-600 font-medium"
