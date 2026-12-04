@@ -11,6 +11,7 @@ const THANK_YOU_CARD_IMAGE = "/images/thankyoucard/sample-thankyou.jpeg";
 
 export default function ThankYouCardPage() {
   const [view, setView] = useState<'card' | 'interactive'>('card');
+  const [imageLoaded, setImageLoaded] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -76,13 +77,29 @@ export default function ThankYouCardPage() {
           </div>
 
           {/* CARD CONTAINER */}
-          <div className="w-full bg-white shadow-2xl relative overflow-hidden rounded-lg border border-[#eadfce]/60">
+          <div
+            className={`w-full bg-[#fcf8ee] shadow-2xl relative overflow-hidden rounded-lg border border-[#eadfce]/60 ${
+              imageLoaded ? "" : "aspect-[5/8]"
+            }`}
+          >
+            {!imageLoaded && (
+              <div
+                className="absolute inset-0 bg-[#f5ede3] flex items-center justify-center"
+                aria-hidden="true"
+              >
+                <span className="text-xs uppercase tracking-[0.2em] text-[#b08d57]/80 font-medium">
+                  Loading card...
+                </span>
+              </div>
+            )}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={THANK_YOU_CARD_IMAGE}
               alt="Isuru & Dilma Thank You Card"
-              className="w-full h-auto block select-none"
+              className="relative z-10 w-full h-auto block select-none"
               loading="eager"
+              fetchPriority="high"
+              onLoad={() => setImageLoaded(true)}
             />
           </div>
 
