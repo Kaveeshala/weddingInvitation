@@ -4,11 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Lock, Unlock } from "lucide-react";
 
+type RsvpStatus = "default" | "invited" | "attending" | "declined";
+type RsvpFilter = "all" | "attending" | "declined" | "invited";
+
 type Guest = {
   _id: string;
   name: string;
   partySize?: number;
-  rsvpStatus?: "pending" | "attending" | "declined";
+  rsvpStatus?: RsvpStatus;
   respondedGuestCount?: number;
   side?: "bride" | "groom" | "both" | "abroad";
 };
@@ -24,11 +27,11 @@ export default function RSVPsPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [sideFilter, setSideFilter] = useState<"all" | "bride" | "groom" | "both" | "abroad">("all");
-  const [rsvpFilter, setRsvpFilter] = useState<"all" | "attending" | "declined" | "pending">("all");
+  const [rsvpFilter, setRsvpFilter] = useState<RsvpFilter>("all");
   const [unlockedId, setUnlockedId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  const handleStatusChange = async (guestId: string, newStatus: string) => {
+  const handleStatusChange = async (guestId: string, newStatus: RsvpStatus) => {
     try {
       setUpdatingId(guestId);
       const res = await fetch(`/api/guest/${guestId}`, {
@@ -39,7 +42,7 @@ export default function RSVPsPage() {
       
       if (!res.ok) throw new Error("Failed to update status");
       
-      setGuests(prev => prev.map(g => g._id === guestId ? { ...g, rsvpStatus: newStatus as any } : g));
+      setGuests(prev => prev.map(g => g._id === guestId ? { ...g, rsvpStatus: newStatus } : g));
       setUnlockedId(null);
     } catch(error) {
       console.error(error);
@@ -49,83 +52,94 @@ export default function RSVPsPage() {
     }
   };
 
-  const fetchGuests = async () => {
-    try {
-      setLoading(true);
-      setMessage("");
-
-      const res = await fetch("/api/guest", {
-        cache: "no-store",
-      });
-
-      const data: GuestsResponse = await res.json();
-
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || "Failed to load RSVP data");
-      }
-
-      setGuests(data.guests || []);
-    } catch (error) {
-      console.error(error);
-      setMessage("Failed to load RSVP data.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchGuests();
+    let isMounted = true;
+
+    const loadGuests = async () => {
+      try {
+        const res = await fetch("/api/guest", {
+          cache: "no-store",
+        });
+
+        const data: GuestsResponse = await res.json();
+
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || "Failed to load RSVP data");
+        }
+
+        if (isMounted) {
+          setGuests(data.guests || []);
+          setMessage("");
+        }
+      } catch (error) {
+        console.error(error);
+        if (isMounted) {
+          setMessage("Failed to load RSVP data.");
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadGuests();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const rsvpRows = useMemo(() => {
     return guests
       .filter((guest) => sideFilter === "all" || guest.side === sideFilter)
       .map((guest) => {
-      const status = guest.rsvpStatus || "pending";
+        const status: RsvpStatus = guest.rsvpStatus || "default";
 
-      let finalCount = guest.partySize ?? 1;
-      if (status === "attending" && guest.respondedGuestCount !== undefined && guest.respondedGuestCount > 0) {
-        finalCount = guest.respondedGuestCount;
-      }
+        let finalCount = guest.partySize ?? 1;
+        if (status === "attending" && guest.respondedGuestCount !== undefined && guest.respondedGuestCount > 0) {
+          finalCount = guest.respondedGuestCount;
+        }
 
-      return {
-        _id: guest._id,
-        name: guest.name,
-        count: finalCount,
-        answer:
+        const answer =
           status === "attending"
             ? "Yes"
             : status === "declined"
               ? "No"
-              : "Pending",
-        status,
-      };
-    })
-    .filter((row) => {
-      if (rsvpFilter === "all") return true;
-      if (rsvpFilter === "attending") return row.answer === "Yes";
-      if (rsvpFilter === "declined") return row.answer === "No";
-      if (rsvpFilter === "pending") return row.answer === "Pending";
-      return true;
-    });
+              : status === "invited"
+                ? "Invited"
+                : "Not Invited";
+
+        return {
+          _id: guest._id,
+          name: guest.name,
+          count: finalCount,
+          answer,
+          status,
+        };
+      })
+      .filter((row) => {
+        if (rsvpFilter === "all") return true;
+        return row.status === rsvpFilter;
+      });
   }, [guests, sideFilter, rsvpFilter]);
 
   const totals = useMemo(() => {
     const yesCount = rsvpRows
-      .filter((guest) => guest.answer === "Yes")
+      .filter((guest) => guest.status === "attending")
       .reduce((acc, guest) => acc + guest.count, 0);
     const noCount = rsvpRows
-      .filter((guest) => guest.answer === "No")
+      .filter((guest) => guest.status === "declined")
       .reduce((acc, guest) => acc + guest.count, 0);
-    const pendingCount = rsvpRows
-      .filter((guest) => guest.answer === "Pending")
+    const invitedCount = rsvpRows
+      .filter((guest) => guest.status === "invited")
       .reduce((acc, guest) => acc + guest.count, 0);
     const total = rsvpRows.reduce((acc, guest) => acc + guest.count, 0);
 
     return {
       yesCount,
       noCount,
-      pendingCount,
+      invitedCount,
       total,
     };
   }, [rsvpRows]);
@@ -146,8 +160,8 @@ export default function RSVPsPage() {
           <SummaryCard label="Yes" value={totals.yesCount} tone="green" />
           <SummaryCard label="No" value={totals.noCount} tone="rose" />
           <SummaryCard
-            label="Pending"
-            value={totals.pendingCount}
+            label="Invited"
+            value={totals.invitedCount}
             tone="amber"
           />
         </div>
@@ -211,13 +225,13 @@ export default function RSVPsPage() {
 
             <select
               value={rsvpFilter}
-              onChange={(e) => setRsvpFilter(e.target.value as any)}
+              onChange={(e) => setRsvpFilter(e.target.value as RsvpFilter)}
               className="cursor-pointer rounded-[0.5rem] border border-[#e7d9c8] bg-white px-4 py-3 text-sm text-[#2f2a24] outline-none transition focus:border-[#b08d57]"
             >
               <option value="all">All RSVPs</option>
               <option value="attending">Yes (Attending)</option>
               <option value="declined">No (Declined)</option>
-              <option value="pending">Pending</option>
+              <option value="invited">Invited</option>
             </select>
           </div>
         </div>
@@ -280,12 +294,13 @@ export default function RSVPsPage() {
                         <div className="flex items-center gap-2">
                           {unlockedId === guest._id ? (
                             <select
-                              value={guest.status === "attending" ? "attending" : guest.status === "declined" ? "declined" : "default"}
-                              onChange={(e) => handleStatusChange(guest._id, e.target.value)}
+                              value={guest.status}
+                              onChange={(e) => handleStatusChange(guest._id, e.target.value as RsvpStatus)}
                               disabled={updatingId === guest._id}
                               className="cursor-pointer rounded-full border border-[#e7d9c8] bg-[#fffdfa] px-3 py-1 text-sm text-[#2f2a24] outline-none transition focus:border-[#b08d57]"
                             >
-                              <option value="default">Pending</option>
+                              <option value="default">Not Invited</option>
+                              <option value="invited">Invited</option>
                               <option value="attending">Yes</option>
                               <option value="declined">No</option>
                             </select>
@@ -344,7 +359,8 @@ function AnswerBadge({ answer }: { answer: string }) {
   const styles: Record<string, string> = {
     Yes: "border-[#b9debf] bg-[#eef8ef] text-[#2d7a46]",
     No: "border-[#e7b7b7] bg-[#fdeeee] text-[#b45252]",
-    Pending: "border-[#f0d9a6] bg-[#fff7e8] text-[#b7791f]",
+    Invited: "border-[#f0d9a6] bg-[#fff7e8] text-[#b7791f]",
+    "Not Invited": "border-[#e7d9c8] bg-[#fcf8f3] text-[#6f5f51]",
   };
 
   const badgeStyle = styles[answer] || "border-[#e7d9c8] bg-[#fcf8f3] text-[#6f5f51]";

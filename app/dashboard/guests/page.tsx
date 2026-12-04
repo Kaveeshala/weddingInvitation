@@ -23,19 +23,23 @@ export default function GuestsPage() {
   const [guestToEdit, setGuestToEdit] = useState<Guest | null>(null);
   const [guestToEditDrinks, setGuestToEditDrinks] = useState<Guest | null>(null);
 
+  const requestGuests = async (): Promise<Guest[]> => {
+    const res = await fetch("/api/guest", { cache: "no-store" });
+    const data: GuestsResponse = await res.json();
+
+    if (!res.ok || !data.success) {
+      throw new Error(data.message || "Failed to load guests");
+    }
+
+    return data.guests || [];
+  };
+
   const fetchGuests = async () => {
     try {
       setLoading(true);
       setMessage("");
-
-      const res = await fetch("/api/guest", { cache: "no-store" });
-      const data: GuestsResponse = await res.json();
-
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || "Failed to load guests");
-      }
-
-      setGuests(data.guests || []);
+      const loaded = await requestGuests();
+      setGuests(loaded);
     } catch (error) {
       console.error(error);
       setMessage("Failed to load guests.");
@@ -45,7 +49,30 @@ export default function GuestsPage() {
   };
 
   useEffect(() => {
-    fetchGuests();
+    let isMounted = true;
+
+    requestGuests()
+      .then((loaded) => {
+        if (isMounted) {
+          setGuests(loaded);
+          setMessage("");
+        }
+      })
+      .catch((error) => {
+        console.error(error);
+        if (isMounted) {
+          setMessage("Failed to load guests.");
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const handleEditGuest = (guest: Guest) => {
@@ -154,6 +181,36 @@ export default function GuestsPage() {
     }
   };
 
+  const handleUpdateMultipleStatuses = async (
+    guestIds: string[],
+    status: "default" | "invited" | "attending" | "declined"
+  ) => {
+    try {
+      const promises = guestIds.map((id) =>
+        fetch(`/api/guest/${id}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ rsvpStatus: status }),
+        })
+      );
+      const results = await Promise.all(promises);
+
+      const failedCount = results.filter((r) => !r.ok).length;
+      if (failedCount > 0) {
+        throw new Error(`Failed to update ${failedCount} guests`);
+      }
+
+      setMessage(`RSVP status updated for ${guestIds.length} guests.`);
+      await fetchGuests();
+    } catch (error) {
+      console.error(error);
+      setMessage("Failed to update RSVP status for some guests.");
+      throw error;
+    }
+  };
+
   const totals = useMemo(() => {
     const totalGuests = guests.reduce((acc, guest) => acc + (guest.partySize ?? 1), 0);
     const attending = guests.filter(
@@ -238,6 +295,7 @@ export default function GuestsPage() {
         onDeleteMultipleGuests={handleDeleteMultipleGuests}
         onRenameCategory={handleRenameCategory}
         onUpdateStatus={handleUpdateStatus}
+        onUpdateMultipleStatuses={handleUpdateMultipleStatuses}
         onEditGuest={handleEditGuest}
         onEditDrinks={handleEditDrinks}
         onErrorMessage={setMessage}
