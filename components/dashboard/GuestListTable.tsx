@@ -59,6 +59,7 @@ export default function GuestListTable({
     "all"
   );
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | RsvpStatus>("all");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -90,6 +91,10 @@ export default function GuestListTable({
           ? !guest.category || guest.category === "Uncategorized"
           : guest.category === categoryFilter;
 
+      const guestStatus: RsvpStatus = guest.rsvpStatus || "default";
+      const matchesStatus =
+        statusFilter === "all" ? true : guestStatus === statusFilter;
+
       const matchesSearch =
         !q ||
         guest.name?.toLowerCase().includes(q) ||
@@ -97,9 +102,9 @@ export default function GuestListTable({
         guest.side?.toLowerCase().includes(q) ||
         guest.category?.toLowerCase().includes(q);
 
-      return matchesSide && matchesCategory && matchesSearch;
+      return matchesSide && matchesCategory && matchesStatus && matchesSearch;
     });
-  }, [guests, search, sideFilter, categoryFilter]);
+  }, [guests, search, sideFilter, categoryFilter, statusFilter]);
 
   const groupedGuests = useMemo(() => {
     const groups: Record<string, Guest[]> = {};
@@ -305,6 +310,19 @@ export default function GuestListTable({
               </option>
             ))}
             <option value="Uncategorized">Uncategorized</option>
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as "all" | RsvpStatus)}
+            aria-label="Filter guests by RSVP status"
+            className="cursor-pointer rounded-full border border-[#e7d9c8] bg-[#fffdfa] px-5 py-3 text-sm text-[#2f2a24] outline-none transition focus:border-[#b08d57]"
+          >
+            <option value="all">All RSVPs</option>
+            <option value="default">Default</option>
+            <option value="invited">Invited</option>
+            <option value="attending">Attending</option>
+            <option value="declined">Declined</option>
           </select>
         </div>
 
