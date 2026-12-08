@@ -48,10 +48,6 @@ export default function EditGuestModal({
   });
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
-  const [oldLink, setOldLink] = useState("");
-  const [previousTokens, setPreviousTokens] = useState<string[]>([]);
-  const [linkError, setLinkError] = useState("");
-  const [savingLink, setSavingLink] = useState(false);
 
   useEffect(() => {
     if (open && guest) {
@@ -209,36 +205,10 @@ export default function EditGuestModal({
         sinhalaTitle2: sTitle2,
         category: guest.category === "Uncategorized" ? "" : (guest.category || ""),
       });
-      setPreviousTokens(guest.previousTokens || []);
-      setOldLink("");
-      setLinkError("");
     }
   }, [guest, open]);
 
   if (!open || !guest) return null;
-
-  const savePreviousLink = async (body: { addPreviousLink?: string; removePreviousToken?: string }) => {
-    setLinkError("");
-    setSavingLink(true);
-    try {
-      const res = await fetch(`/api/guest/${guest._id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || "Failed to save the old link");
-      }
-      setPreviousTokens(data.guest?.previousTokens || []);
-      setOldLink("");
-      await onGuestUpdated?.();
-    } catch (error) {
-      setLinkError(error instanceof Error ? error.message : "Failed to save the old link");
-    } finally {
-      setSavingLink(false);
-    }
-  };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -654,50 +624,6 @@ export default function EditGuestModal({
               <option value="ඔබ දෙපලට">ඔබ දෙපලට</option>
               <option value="ඇතුළු පවුලේ සැමට">ඇතුළු පවුලේ සැමට</option>
             </select>
-          </div>
-
-          <div className="rounded-2xl border border-[#eadfce] bg-[#fffdfa] p-4">
-            <p className="text-sm font-medium text-[#5f5246]">
-              Old link you already sent
-            </p>
-            <p className="mt-1 text-xs leading-5 text-[#8a7a6a]">
-              Paste the invitation link this guest already has. That old link will open this same invitation. The current link stays as it is.
-            </p>
-            <div className="mt-3 flex gap-2">
-              <input
-                type="text"
-                value={oldLink}
-                onChange={(e) => setOldLink(e.target.value)}
-                placeholder="https://.../invite/old-token"
-                className="min-w-0 flex-1 rounded-2xl border border-[#e7d9c8] bg-white px-4 py-3 text-sm text-[#2f2a24] outline-none transition focus:border-[#b08d57]"
-              />
-              <Button
-                type="button"
-                disabled={savingLink || !oldLink.trim()}
-                onClick={() => savePreviousLink({ addPreviousLink: oldLink })}
-                className="cursor-pointer px-4 py-3 h-auto"
-              >
-                {savingLink ? "Saving..." : "Attach"}
-              </Button>
-            </div>
-            {previousTokens.length > 0 ? (
-              <ul className="mt-3 space-y-2">
-                {previousTokens.map((token) => (
-                  <li key={token} className="flex items-center justify-between gap-3 text-xs text-[#5f5246]">
-                    <span className="truncate">/invite/{token}</span>
-                    <button
-                      type="button"
-                      disabled={savingLink}
-                      onClick={() => savePreviousLink({ removePreviousToken: token })}
-                      className="shrink-0 cursor-pointer text-red-600"
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {linkError ? <p className="mt-2 text-sm text-red-600">{linkError}</p> : null}
           </div>
 
           {formError ? (
