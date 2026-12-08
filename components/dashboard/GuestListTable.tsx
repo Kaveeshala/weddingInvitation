@@ -9,6 +9,7 @@ export type Guest = {
   _id: string;
   name: string;
   token: string;
+  previousTokens?: string[];
   partySize?: number;
   side?: "bride" | "groom" | "both" | "abroad";
   rsvpStatus?: RsvpStatus;
@@ -552,6 +553,12 @@ export default function GuestListTable({
                         <p className="truncate text-sm text-[#5f5246]">
                           {getInviteLink(guest.token)}
                         </p>
+                        {guest.previousTokens?.length ? (
+                          <p className="mt-1 text-xs text-[#8a7a6a]">
+                            {guest.previousTokens.length} old link
+                            {guest.previousTokens.length === 1 ? "" : "s"} still work
+                          </p>
+                        ) : null}
                       </div>
                     </td>
 
@@ -732,6 +739,12 @@ export default function GuestListTable({
                     <p className="truncate text-sm text-[#5f5246] bg-[#fcf7f0] p-2 rounded-lg border border-[#f1e7da]">
                       {getInviteLink(guest.token)}
                     </p>
+                    {guest.previousTokens?.length ? (
+                      <p className="text-xs text-[#8a7a6a]">
+                        {guest.previousTokens.length} old link
+                        {guest.previousTokens.length === 1 ? "" : "s"} still work
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="flex flex-wrap gap-2 pt-2 border-t border-[#f1e7da]">

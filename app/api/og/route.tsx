@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { dbConnect } from "@/lib/mongodb";
-import Guest from "@/models/Guest";
+import { findGuestByInviteToken } from "@/lib/inviteToken";
 import { NextRequest } from "next/server";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     let displayName = "අමුත්තා"; // fallback
     if (token && token !== "preview") {
       await dbConnect();
-      const guest = await Guest.findOne({ token }).lean();
+      const guest = await findGuestByInviteToken(token).lean();
       if (guest) {
         const rawSinhala = (guest.sinhalaName || "").replace(/^සහ\s+([^\s]+)/, 'සහ$1');
         displayName = rawSinhala || guest.name;

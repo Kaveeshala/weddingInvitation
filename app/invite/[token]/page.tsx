@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { dbConnect } from "@/lib/mongodb";
-import Guest from "@/models/Guest";
+import { findGuestByInviteToken } from "@/lib/inviteToken";
 import InviteIntroClient from "@/components/invitation/InviteIntroClient";
 
 interface InvitePageProps {
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: InvitePageProps): Promise<Met
   }
 
   await dbConnect();
-  const guest = await Guest.findOne({ token }).lean();
+  const guest = await findGuestByInviteToken(token).lean();
 
   if (!guest) {
     return {
@@ -68,7 +68,7 @@ export default async function InvitePage({ params }: InvitePageProps) {
 
   await dbConnect();
 
-  const guest = await Guest.findOne({ token }).lean();
+  const guest = await findGuestByInviteToken(token).lean();
 
   if (!guest) {
     notFound();

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { dbConnect } from "@/lib/mongodb";
-import Guest from "@/models/Guest";
+import { findGuestByInviteToken } from "@/lib/inviteToken";
 import InvitationPageClient from "@/components/invitation/InvitationPageClient";
 
 interface InviteCardPageProps {
@@ -33,7 +33,7 @@ export default async function InviteCardPage({
 
   await dbConnect();
 
-  const guest = await Guest.findOne({ token }).lean();
+  const guest = await findGuestByInviteToken(token).lean();
 
   if (!guest) {
     notFound();

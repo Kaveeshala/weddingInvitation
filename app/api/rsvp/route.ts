@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { dbConnect } from "@/lib/mongodb";
-import Guest from "@/models/Guest";
+import { findGuestByInviteToken } from "@/lib/inviteToken";
 
 export async function POST(req: Request) {
   try {
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const guest = await Guest.findOne({ token });
+    const guest = await findGuestByInviteToken(token).exec();
 
     if (!guest) {
       return NextResponse.json(

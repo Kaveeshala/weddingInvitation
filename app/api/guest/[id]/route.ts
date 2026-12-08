@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { dbConnect } from "@/lib/mongodb";
 import Guest from "@/models/Guest";
+import { extractInviteToken } from "@/lib/inviteToken";
 
 export async function PATCH(
   req: Request,
@@ -11,7 +12,7 @@ export async function PATCH(
 
     const { id } = await params;
     const body = await req.json();
-    const { rsvpStatus, name, partySize, side, englishGreeting, sinhalaGreeting, englishName, sinhalaName, category, liquorCount, beerCount } = body;
+    const { rsvpStatus, name, partySize, side, englishGreeting, sinhalaGreeting, englishName, sinhalaName, category, liquorCount, beerCount, addPreviousLink, removePreviousToken } = body;
 
     const updateData: any = {};
 
@@ -39,9 +40,76 @@ export async function PATCH(
     if (liquorCount !== undefined) updateData.liquorCount = liquorCount;
     if (beerCount !== undefined) updateData.beerCount = beerCount;
 
+    const tokenOps: Record<string, unknown> = {};
+
+    if (addPreviousLink !== undefined) {
+      const previousToken = extractInviteToken(String(addPreviousLink));
+      if (!previousToken) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Paste a full old invitation link, or the token from the end of that link.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const currentGuest = await Guest.findById(id);
+      if (!currentGuest) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Guest not found",
+          },
+          { status: 404 }
+        );
+      }
+
+      if (currentGuest.token === previousToken) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "That link is already this guest's current invitation link.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const owner = await Guest.findOne({
+        _id: { $ne: id },
+        $or: [{ token: previousToken }, { previousTokens: previousToken }],
+      });
+
+      if (owner) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `That link already belongs to ${owner.name}.`,
+          },
+          { status: 409 }
+        );
+      }
+
+      tokenOps.$addToSet = { previousTokens: previousToken };
+    }
+
+    if (removePreviousToken !== undefined) {
+      const previousToken = extractInviteToken(String(removePreviousToken));
+      if (!previousToken) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Invalid previous link.",
+          },
+          { status: 400 }
+        );
+      }
+      tokenOps.$pull = { previousTokens: previousToken };
+    }
+
     const updatedGuest = await Guest.findByIdAndUpdate(
       id,
-      updateData,
+      { ...tokenOps, $set: updateData },
       { new: true, runValidators: true }
     );
 
