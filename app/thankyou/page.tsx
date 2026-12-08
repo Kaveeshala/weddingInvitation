@@ -49,7 +49,7 @@ export default function ThankYouCardPage() {
           </div>
 
           {/* CARD CONTAINER (Exportable with 5:7 ratio) */}
-          <div 
+          <div
             ref={cardRef}
             className="w-full bg-white shadow-2xl relative overflow-hidden rounded-lg"
             style={{ aspectRatio: "5/7" }}
@@ -59,27 +59,27 @@ export default function ThankYouCardPage() {
               {/* Top: Landscape Photo 1 with rounded-sm */}
               <div className="w-full h-[43.5%] relative overflow-hidden rounded-sm bg-[#f5ede3] border border-[#f0e6d8]/80">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img 
-                  src="/images/thankyoucard/thankyouimage1.jpg" 
+                <img
+                  src="/images/thankyoucard/thankyouimage1.jpg"
                   alt="Isuru & Dilma"
                   className="w-full h-full object-cover object-center"
                   loading="eager"
                 />
               </div>
 
-              {/* Middle: Clean White Space with elegant text */}
+
               <div className="flex-1 flex flex-col items-center justify-center text-center py-2 px-3 bg-white">
-                {/* First line: Thank you */}
-                <h2 
-                  className="text-2xl sm:text-[27px] text-[#2f2a24] tracking-normal leading-tight font-normal" 
+
+                <h2
+                  className="text-2xl sm:text-[27px] text-[#2f2a24] tracking-normal leading-tight font-normal"
                   style={{ fontFamily: "'Courgette', cursive" }}
                 >
                   Thank you
                 </h2>
 
-                {/* Next line: Isuru & Dilma (subordinate size) */}
-                <p 
-                  className="text-[13px] sm:text-sm text-[#b08d57] mt-1 sm:mt-1.5 leading-tight font-medium" 
+
+                <p
+                  className="text-[13px] sm:text-sm text-[#b08d57] mt-1 sm:mt-1.5 leading-tight font-medium"
                   style={{ fontFamily: "'Courgette', cursive" }}
                 >
                   Isuru & Dilma
@@ -95,8 +95,8 @@ export default function ThankYouCardPage() {
               <div className="w-full h-[43.5%] flex gap-2 bg-white">
                 <div className="flex-1 h-full relative overflow-hidden rounded-sm bg-[#f5ede3] border border-[#f0e6d8]/80">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img 
-                    src="/images/thankyoucard/thankyouimage2.jpg" 
+                  <img
+                    src="/images/thankyoucard/thankyouimage2.jpg"
                     alt="Isuru & Dilma"
                     className="w-full h-full object-cover object-center"
                     loading="eager"
@@ -104,8 +104,8 @@ export default function ThankYouCardPage() {
                 </div>
                 <div className="flex-1 h-full relative overflow-hidden rounded-sm bg-[#f5ede3] border border-[#f0e6d8]/80">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img 
-                    src="/images/thankyoucard/thankyouimage3.jpg" 
+                  <img
+                    src="/images/thankyoucard/thankyouimage3.jpg"
                     alt="Isuru & Dilma"
                     className="w-full h-full object-cover object-center"
                     loading="eager"
@@ -117,8 +117,8 @@ export default function ThankYouCardPage() {
 
           {/* Action Buttons */}
           <div className="mt-8 flex flex-col sm:flex-row items-center gap-3 w-full justify-center">
-            <Button 
-              size="lg" 
+            <Button
+              size="lg"
               onClick={handleDownload}
               disabled={isGenerating}
               className="w-full sm:w-auto rounded-full px-8 bg-[#b08d57] hover:bg-[#9a7847] text-white shadow-lg cursor-pointer transition-all flex items-center justify-center gap-2"
@@ -205,7 +205,7 @@ function InteractiveCard({ onBack }: { onBack: () => void }) {
         <span className="text-xs uppercase tracking-widest text-[#7a6755] font-semibold">Guest Memory</span>
       </div>
 
-      <div 
+      <div
         ref={cardRef}
         className="w-full bg-white shadow-2xl relative overflow-hidden rounded-lg"
         style={{ aspectRatio: "5/7" }}
@@ -214,8 +214,8 @@ function InteractiveCard({ onBack }: { onBack: () => void }) {
           {/* Top: Couple Photo with white border */}
           <div className="flex-[1.2] relative overflow-hidden rounded-sm bg-[#f5ede3] border border-[#f0e6d8]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img 
-              src="/images/thankyoucard/thankyouimage1.jpg" 
+            <img
+              src="/images/thankyoucard/thankyouimage1.jpg"
               alt="Isuru & Dilma"
               className="object-cover w-full h-full object-center"
             />
@@ -223,13 +223,13 @@ function InteractiveCard({ onBack }: { onBack: () => void }) {
 
           {/* Middle: Names Divider */}
           <div className="py-2.5 sm:py-3 flex flex-col items-center justify-center text-center">
-            <span 
+            <span
               className="text-[#2f2a24] text-2xl sm:text-[27px] leading-tight font-normal"
               style={{ fontFamily: "'Courgette', cursive" }}
             >
               Thank you
             </span>
-            <span 
+            <span
               className="text-[#b08d57] text-[13px] sm:text-sm mt-1 sm:mt-1.5 leading-tight font-medium"
               style={{ fontFamily: "'Courgette', cursive" }}
             >
@@ -258,8 +258,8 @@ function InteractiveCard({ onBack }: { onBack: () => void }) {
                         contentStyle={{ width: "100%", height: "100%" }}
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img 
-                          src={uploadedImage} 
+                        <img
+                          src={uploadedImage}
                           alt="Guest Photo"
                           className="object-cover w-full h-full pointer-events-none select-none"
                         />
@@ -298,10 +298,10 @@ function InteractiveCard({ onBack }: { onBack: () => void }) {
                           <label className="flex items-center gap-1.5 cursor-pointer hover:text-[#f5ede3] text-xs font-medium pl-2 border-l border-white/20">
                             <CameraIcon className="w-3.5 h-3.5 text-[#b08d57]" />
                             <span>Change</span>
-                            <input 
-                              type="file" 
-                              accept="image/*" 
-                              className="hidden" 
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
                               onChange={handleImageUpload}
                             />
                           </label>
@@ -326,12 +326,12 @@ function InteractiveCard({ onBack }: { onBack: () => void }) {
                   <Upload className="w-5 h-5 text-[#b08d57]" />
                 </div>
                 <span className="text-[#8a7a6a] text-xs uppercase tracking-widest text-center leading-relaxed">
-                  Tap to upload<br/>your photo
+                  Tap to upload<br />your photo
                 </span>
-                <input 
-                  type="file" 
-                  accept="image/*" 
-                  className="hidden" 
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
                   onChange={handleImageUpload}
                 />
               </label>
@@ -341,8 +341,8 @@ function InteractiveCard({ onBack }: { onBack: () => void }) {
       </div>
 
       <div className="mt-8 flex flex-col items-center">
-        <Button 
-          size="lg" 
+        <Button
+          size="lg"
           onClick={handleDownload}
           disabled={!uploadedImage || isGenerating}
           className="rounded-full px-8 bg-[#b08d57] hover:bg-[#9a7847] text-white shadow-lg cursor-pointer transition-all"
