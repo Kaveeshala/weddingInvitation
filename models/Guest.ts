@@ -12,6 +12,10 @@ const GuestSchema = new Schema(
       required: true,
       unique: true,
     },
+    previousTokens: {
+      type: [String],
+      default: [],
+    },
     partySize: {
       type: Number,
       required: [true, "Party size is required"],

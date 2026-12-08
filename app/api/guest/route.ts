@@ -74,7 +74,7 @@ export async function POST(req: Request) {
 
     let token = generateToken();
 
-    while (await Guest.findOne({ token })) {
+    while (await Guest.findOne({ $or: [{ token }, { previousTokens: token }] })) {
       token = generateToken();
     }
 
