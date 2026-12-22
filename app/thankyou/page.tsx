@@ -2,12 +2,24 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as htmlToImage from "html-to-image";
-import { Download, Camera as CameraIcon, ArrowLeft, Upload, Check, ZoomIn, ZoomOut } from "lucide-react";
+import { Download, Camera as CameraIcon, ArrowLeft, Upload, Check, ZoomIn, ZoomOut, Crop } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
+import PhotoCropModal from "@/components/thankyou/PhotoCropModal";
 
 // Update this path when the final photographer thank-you card image is added
 const THANK_YOU_CARD_IMAGE = "/images/thankyoucard/sample-thankyou.jpeg";
+
+// Update this template image and upload-area box when the photographer's uploadable card is added
+const THANK_YOU_UPLOAD_TEMPLATE = {
+  src: "/images/thankyoucard/sample-thankyou-upload.jpg",
+  uploadBox: {
+    top: "60.75%",
+    left: "2.56%",
+    width: "94.96%",
+    height: "35.95%",
+  },
+};
 
 export default function ThankYouCardPage() {
   const [view, setView] = useState<'card' | 'interactive' | 'interactive2'>('card');
@@ -155,6 +167,7 @@ export default function ThankYouCardPage() {
            INTERACTIVE CARDS (Guest Photo Upload)
            ============================================================== */
         <InteractiveCard
+          key={view}
           variant={view === 'interactive2' ? 'two-section' : 'portrait-grid'}
           onBack={() => setView('card')}
         />
@@ -172,21 +185,49 @@ type InteractiveCardProps = {
 // INTERACTIVE CARD COMPONENT
 // ----------------------------------------------------------------------
 function InteractiveCard({ onBack, variant }: InteractiveCardProps) {
+  const [originalImage, setOriginalImage] = useState<string | null>(null);
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);
+  const [pendingCrop, setPendingCrop] = useState<{ src: string; aspect: number } | null>(null);
+  const [templateLoaded, setTemplateLoaded] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
+  const slotRef = useRef<HTMLDivElement>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
+  const measureSlotAspect = () => {
+    const rect = slotRef.current?.getBoundingClientRect();
+    if (rect && rect.width > 0 && rect.height > 0) {
+      return rect.width / rect.height;
+    }
+    return variant === 'two-section' ? 1.65 : 0.7;
+  };
+
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (file) {
       const reader = new FileReader();
       reader.onload = (event) => {
-        setUploadedImage(event.target?.result as string);
-        setDownloadError(null);
+        const result = event.target?.result as string;
+        if (result) {
+          setDownloadError(null);
+          setPendingCrop({
+            src: result,
+            aspect: measureSlotAspect(),
+          });
+        }
       };
       reader.readAsDataURL(file);
     }
+  };
+
+  const handleOpenRecrop = () => {
+    const source = originalImage || uploadedImage;
+    if (!source) return;
+    setPendingCrop({
+      src: source,
+      aspect: measureSlotAspect(),
+    });
   };
 
   const handleDownload = async () => {
@@ -200,7 +241,7 @@ function InteractiveCard({ onBack, variant }: InteractiveCardProps) {
       });
       const dataUrl = await htmlToImage.toPng(cardRef.current, {
         pixelRatio: 3,
-        backgroundColor: "#fcf8ee",
+        backgroundColor: variant === 'two-section' ? "#000000" : "#fcf8ee",
       });
       const link = document.createElement("a");
       link.download = "my-thank-you-card.png";
@@ -226,8 +267,12 @@ function InteractiveCard({ onBack, variant }: InteractiveCardProps) {
 
       <div 
         ref={cardRef}
-        className="w-full bg-[#fcf8ee] shadow-2xl relative overflow-hidden rounded-lg border border-[#eadfce]/80"
-        style={{ aspectRatio: variant === 'two-section' ? "2/3" : "5/7" }}
+        className={`w-full shadow-2xl relative overflow-hidden rounded-lg ${
+          variant === 'two-section'
+            ? `bg-black ${templateLoaded ? "" : "aspect-[5/8]"}`
+            : "bg-[#fcf8ee] border border-[#eadfce]/80"
+        }`}
+        style={variant === 'portrait-grid' ? { aspectRatio: "5/7" } : undefined}
       >
         {variant === 'portrait-grid' ? (
           <div className="grid grid-cols-2 grid-rows-2 gap-2.5 sm:gap-3 h-full w-full p-2.5 sm:p-3 bg-[#fcf8ee] select-none">
@@ -271,51 +316,51 @@ function InteractiveCard({ onBack, variant }: InteractiveCardProps) {
 
             {/* Bottom-Right: Guest Portrait Upload Slot */}
             <GuestPhotoSlot
+              slotRef={slotRef}
               uploadedImage={uploadedImage}
               isGenerating={isGenerating}
               onUpload={handleImageUpload}
+              onRecrop={handleOpenRecrop}
               emptyLabel={"Tap to upload\nyour photo"}
             />
           </div>
         ) : (
-          <div className="flex flex-col h-full w-full p-2.5 sm:p-3 bg-[#fcf8ee] select-none">
-            {/* Top Section: Couple Photo */}
-            <div className="flex-1 min-h-0 relative overflow-hidden rounded-sm bg-[#f5ede3] border border-[#f0e6d8]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/thankyoucard/thankyouimage1.jpg"
-                alt="Isuru & Dilma"
-                className="object-cover w-full h-full object-top"
+          <div className={`relative w-full select-none bg-black ${templateLoaded ? "" : "h-full"}`}>
+            {!templateLoaded && (
+              <div
+                className="absolute inset-0 bg-[#1c1917] flex items-center justify-center"
+                aria-hidden="true"
+              >
+                <span className="text-xs uppercase tracking-[0.2em] text-[#b08d57]/80 font-medium">
+                  Loading card...
+                </span>
+              </div>
+            )}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={THANK_YOU_UPLOAD_TEMPLATE.src}
+              alt="Isuru & Dilma Thank You Card"
+              className="relative z-10 w-full h-auto block"
+              loading="eager"
+              fetchPriority="high"
+              onLoad={() => setTemplateLoaded(true)}
+            />
+
+            {/* Guest Upload/Capture Overlay inside Photographer's White Frame */}
+            <div
+              className="absolute z-20 overflow-hidden"
+              style={THANK_YOU_UPLOAD_TEMPLATE.uploadBox}
+            >
+              <GuestPhotoSlot
+                slotRef={slotRef}
+                embedded={true}
+                uploadedImage={uploadedImage}
+                isGenerating={isGenerating}
+                onUpload={handleImageUpload}
+                onRecrop={handleOpenRecrop}
+                emptyLabel={"Tap to upload or capture\nyour photo"}
               />
             </div>
-
-            {/* Center Text: Thank you, Name & Date */}
-            <div className="py-2.5 sm:py-3 flex flex-col items-center justify-center text-center">
-              <span
-                className="text-[#1a1612] text-2xl sm:text-[28px] leading-tight font-normal"
-                style={{ fontFamily: "'Yellowtail', cursive" }}
-              >
-                Thank you
-              </span>
-              <span
-                className="text-[#1a1612] text-sm sm:text-base mt-1 leading-tight font-medium"
-                style={{ fontFamily: "'Courgette', cursive" }}
-              >
-                Isuru &amp; Dilma
-              </span>
-              <span className="text-[9.5px] sm:text-[10px] tracking-[0.24em] uppercase text-[#1a1612] mt-1 font-medium">
-                28 January 2027
-              </span>
-            </div>
-
-            {/* Bottom Section: Guest Photo Upload or Capture */}
-            <GuestPhotoSlot
-              className="w-full flex-1 min-h-0"
-              uploadedImage={uploadedImage}
-              isGenerating={isGenerating}
-              onUpload={handleImageUpload}
-              emptyLabel={"Tap to upload or capture\nyour photo"}
-            />
           </div>
         )}
       </div>
@@ -342,32 +387,55 @@ function InteractiveCard({ onBack, variant }: InteractiveCardProps) {
           </p>
         )}
       </div>
+
+      {pendingCrop && (
+        <PhotoCropModal
+          imageSrc={pendingCrop.src}
+          targetAspect={pendingCrop.aspect}
+          onCancel={() => setPendingCrop(null)}
+          onApply={(croppedDataUrl) => {
+            setOriginalImage(pendingCrop.src);
+            setUploadedImage(croppedDataUrl);
+            setPendingCrop(null);
+          }}
+        />
+      )}
     </div>
   );
 }
 
 type GuestPhotoSlotProps = {
+  slotRef: React.RefObject<HTMLDivElement | null>;
   uploadedImage: string | null;
   isGenerating: boolean;
   onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onRecrop: () => void;
   emptyLabel: string;
-  className?: string;
+  embedded?: boolean;
 };
 
 function GuestPhotoSlot({
+  slotRef,
   uploadedImage,
   isGenerating,
   onUpload,
+  onRecrop,
   emptyLabel,
-  className = "w-full h-full",
+  embedded = false,
 }: GuestPhotoSlotProps) {
   return (
     <div
-      className={`${className} relative bg-[#f7f2e7] flex flex-col items-center justify-center overflow-hidden rounded-sm border border-[#eadfce]`}
+      ref={slotRef}
+      className={`w-full h-full relative flex flex-col items-center justify-center overflow-hidden ${
+        embedded
+          ? "bg-white rounded-none border-0"
+          : "bg-[#f7f2e7] rounded-sm border border-[#eadfce]"
+      }`}
     >
       {uploadedImage ? (
         <div className="w-full h-full relative cursor-move select-none overflow-hidden">
           <TransformWrapper
+            key={uploadedImage}
             initialScale={1}
             minScale={1}
             maxScale={4}
@@ -384,7 +452,7 @@ function GuestPhotoSlot({
                   <img
                     src={uploadedImage}
                     alt="Guest Photo"
-                    className="object-cover object-top w-full h-full pointer-events-none select-none"
+                    className="object-cover object-center w-full h-full pointer-events-none select-none"
                   />
                 </TransformComponent>
 
@@ -395,7 +463,7 @@ function GuestPhotoSlot({
                       <button
                         type="button"
                         onClick={() => zoomOut()}
-                        className="p-1 hover:bg-white/20 rounded-full transition text-white"
+                        className="p-1 hover:bg-white/20 rounded-full transition text-white cursor-pointer"
                         title="Zoom Out"
                       >
                         <ZoomOut className="w-3 h-3" />
@@ -403,7 +471,7 @@ function GuestPhotoSlot({
                       <button
                         type="button"
                         onClick={() => zoomIn()}
-                        className="p-1 hover:bg-white/20 rounded-full transition text-white"
+                        className="p-1 hover:bg-white/20 rounded-full transition text-white cursor-pointer"
                         title="Zoom In"
                       >
                         <ZoomIn className="w-3 h-3" />
@@ -411,23 +479,35 @@ function GuestPhotoSlot({
                       <button
                         type="button"
                         onClick={() => resetTransform()}
-                        className="px-1.5 py-0.5 text-[9px] uppercase font-semibold tracking-wider hover:bg-white/20 rounded-md transition text-[#f5ede3]"
+                        className="px-1.5 py-0.5 text-[9px] uppercase font-semibold tracking-wider hover:bg-white/20 rounded-md transition text-[#f5ede3] cursor-pointer"
                         title="Reset to Fit Frame"
                       >
                         Fit
                       </button>
                     </div>
 
-                    <label className="flex items-center gap-1 cursor-pointer hover:text-[#f5ede3] text-[10px] font-medium pl-1.5 border-l border-white/20">
-                      <CameraIcon className="w-3 h-3 text-[#b08d57]" />
-                      <span>Change</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={onUpload}
-                      />
-                    </label>
+                    <div className="flex items-center gap-2 pl-1.5 border-l border-white/20">
+                      <button
+                        type="button"
+                        onClick={onRecrop}
+                        className="flex items-center gap-1 hover:text-[#f5ede3] text-[10px] font-medium cursor-pointer"
+                        title="Crop Photo"
+                      >
+                        <Crop className="w-3 h-3 text-[#b08d57]" />
+                        <span className={embedded ? "inline" : "hidden sm:inline"}>Crop</span>
+                      </button>
+
+                      <label className="flex items-center gap-1 cursor-pointer hover:text-[#f5ede3] text-[10px] font-medium pl-1.5 border-l border-white/20">
+                        <CameraIcon className="w-3 h-3 text-[#b08d57]" />
+                        <span>Change</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={onUpload}
+                        />
+                      </label>
+                    </div>
                   </div>
                 )}
 
